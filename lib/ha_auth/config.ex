@@ -28,7 +28,23 @@ defmodule HaAuth.Config do
   def auth_disabled?, do: get(:auth_disabled, false) == true
   def kiosk_timeout, do: get(:kiosk_timeout, 5_000)
 
-  def ssl_options, do: if(get(:verify_ssl, false), do: [], else: [verify: :verify_none])
+  @doc """
+  TLS options for HTTP and websocket calls to HA. With `verify_ssl` on, the
+  OS CA store and HTTPS hostname matching are passed explicitly: an empty list
+  makes WebSockex/:ssl default to `verify_peer` with no CA certs, which never
+  connects.
+  """
+  def ssl_options do
+    if get(:verify_ssl, false) do
+      [
+        verify: :verify_peer,
+        cacerts: :public_key.cacerts_get(),
+        customize_hostname_check: [match_fun: :public_key.pkix_verify_hostname_match_fun(:https)]
+      ]
+    else
+      [verify: :verify_none]
+    end
+  end
 
   def websocket_url, do: String.replace(ha_url(), ~r/^http/, "ws") <> "/api/websocket"
 
